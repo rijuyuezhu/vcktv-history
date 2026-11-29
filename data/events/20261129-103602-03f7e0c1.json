@@ -7,7 +7,13 @@
     "song_count": 56,
     "played_count": 42
   },
-  "playlists": [],
+  "playlists": [
+    {
+      "platform": "bilibili",
+      "label": "B站收藏夹",
+      "url": "https://www.bilibili.com/medialist/detail/ml4808336632"
+    }
+  ],
   "songs": [
     {
       "id": 1,
