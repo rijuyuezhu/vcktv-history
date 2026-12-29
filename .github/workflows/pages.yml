@@ -25,6 +25,7 @@ jobs:
       - name: Validate and stage static site
         run: |
           python3 -m unittest discover -s tests -q
+          node --test tests/test_cache.mjs
           python3 - <<'PY'
           import json
           from pathlib import Path
@@ -38,6 +39,7 @@ jobs:
           PY
           mkdir -p _site
           cp index.html app.js style.css _site/
+          sed -i "s|./style.css\"|./style.css?v=${GITHUB_SHA}\"|; s|./app.js\"|./app.js?v=${GITHUB_SHA}\"|" _site/index.html
           cp -R icons data covers _site/
           touch _site/.nojekyll
       - name: Update gh-pages branch

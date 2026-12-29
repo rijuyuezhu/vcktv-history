@@ -1,5 +1,6 @@
 const app = document.getElementById("app");
 const base = new URL(".", import.meta.url);
+const siteVersion = new URL(import.meta.url).searchParams.get("v");
 const labels = {
   played: "已唱",
   skipped: "已跳过",
@@ -8,8 +9,6 @@ const labels = {
   closed_interrupted: "散场中断"
 };
 const eventIdPattern = /^[a-zA-Z0-9_-]{1,60}$/;
-const events = new Map();
-let index = null;
 let viewVersion = 0;
 let eventSearch = "";
 let toastTimer;
@@ -25,11 +24,13 @@ function add(parent, tag, className = "", text) {
   parent.append(element);
   return element;
 }
-function asset(path) {
-  return new URL(path, base).href;
+function asset(path, versioned = true) {
+  const url = new URL(path, base);
+  if (versioned && siteVersion) url.searchParams.set("v", siteVersion);
+  return url.href;
 }
 async function json(path) {
-  const response = await fetch(asset(path));
+  const response = await fetch(asset(path), { cache: "no-cache" });
   if (!response.ok) throw new Error("读取失败");
   return response.json();
 }
@@ -102,7 +103,7 @@ function eventRow(list, event) {
   add(row, "small", "event-meta", String(event.created_at || event.closed_at || "").slice(0, 10));
   add(row, "span", "song-chevron", "›");
 }
-function renderEvents() {
+function renderEvents(index) {
   subpage("场次列表", null);
   const section = add(app, "section", "panel");
   const search = add(section, "input", "search");
@@ -189,7 +190,7 @@ function renderSong(data, song) {
     const image = add(head, "img", "detail-cover");
     image.alt = "";
     image.loading = "lazy";
-    image.src = asset(song.cover);
+    image.src = asset(song.cover, false);
     image.onerror = () => image.replaceWith(node("div", "detail-cover detail-placeholder", "♫"));
   } else add(head, "div", "detail-cover detail-placeholder", "♫");
   const info = add(head, "div", "detail-info");
@@ -218,9 +219,9 @@ async function navigate() {
   const version = ++viewVersion;
   const parts = location.hash.replace(/^#\/?/, "").split("/");
   try {
-    if (!index) index = await json("data/events.json");
+    const index = await json("data/events.json");
     if (version !== viewVersion) return;
-    if (parts.length === 1 && !parts[0]) renderEvents();
+    if (parts.length === 1 && !parts[0]) renderEvents(index);
     else if (
       (parts[0] === "event" && parts.length === 2) ||
       (parts[0] === "song" && parts.length === 3 && /^[1-9]\d*$/.test(parts[2]))
@@ -228,9 +229,8 @@ async function navigate() {
       const id = parts[1];
       if (!eventIdPattern.test(id) || !index.events.some((event) => event.id === id))
         throw new Error("场次不存在");
-      if (!events.has(id)) events.set(id, await json("data/events/" + id + ".json"));
+      const data = await json("data/events/" + id + ".json");
       if (version !== viewVersion) return;
-      const data = events.get(id);
       if (parts[0] === "event") renderEvent(data);
       else {
         const song = data.songs.find((item) => item.id === Number(parts[2]));
